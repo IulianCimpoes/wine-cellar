@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.util.stream.IntStream;
 
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -357,6 +358,32 @@ class WineControllerIT {
                .andExpect(status().isOk())
                .andExpect(jsonPath("$.country").value("Spain"))
                .andExpect(jsonPath("$.winery.id").value(wineryId));
+    }
+
+    @Test
+    void patch_returns400_forInvalidFields_andLeavesWineUnchanged() throws Exception {
+        Long wineId = addWineToWinery("Rioja", "Moldova", 2019, BigDecimal.valueOf(11), 1L);
+
+        String[] invalidPatches = {
+                "{\"name\":\" \",\"version\":1}",
+                "{\"country\":\" \",\"version\":1}",
+                "{\"wineYear\":1899,\"version\":1}",
+                "{\"wineYear\":2101,\"version\":1}",
+                "{\"price\":0,\"version\":1}"
+        };
+
+        for (String body : invalidPatches) {
+            mockMvc.perform(patch("/api/wines/{id}", wineId).with(httpBasic("admin", "adminpass"))
+                                                              .contentType(MediaType.APPLICATION_JSON)
+                                                              .content(body))
+                   .andExpect(status().isBadRequest());
+        }
+
+        Wine unchanged = wineRepository.findById(wineId).orElseThrow();
+        assertEquals("Rioja", unchanged.getName());
+        assertEquals("Moldova", unchanged.getCountry());
+        assertEquals(2019, unchanged.getWineYear());
+        assertEquals(0, BigDecimal.valueOf(11).compareTo(unchanged.getPrice()));
     }
 
     @Test
