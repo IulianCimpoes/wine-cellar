@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.util.stream.IntStream;
 
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -306,6 +307,24 @@ class WineryControllerIT {
                .andExpect(jsonPath("$.fields.name", not(emptyOrNullString())))
                .andExpect(header().exists("X-Request-Id"))
                .andExpect(jsonPath("$.fields.country", not(emptyOrNullString())));
+    }
+
+    @Test
+    void patch_returns400_whenFieldsAreBlank_andLeavesWineryUnchanged() throws Exception {
+        Long wineryId = addWinery("Fautorul", "Moldova", 1L);
+
+        mockMvc.perform(patch("/api/wineries/{id}", wineryId).with(httpBasic("admin", "adminpass"))
+                                                               .contentType(MediaType.APPLICATION_JSON)
+                                                               .content("""
+                                                                       {"name":" ","country":"","version":1}
+                                                                       """))
+               .andExpect(status().isBadRequest())
+               .andExpect(jsonPath("$.fields.name", not(emptyOrNullString())))
+               .andExpect(jsonPath("$.fields.country", not(emptyOrNullString())));
+
+        var unchanged = wineryRepository.findById(wineryId).orElseThrow();
+        assertEquals("Fautorul", unchanged.getName());
+        assertEquals("Moldova", unchanged.getCountry());
     }
 
     //PUT /api/wineries/{id} — not found → 404
