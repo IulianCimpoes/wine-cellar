@@ -215,6 +215,41 @@ class WineControllerIT {
                .andExpect(jsonPath("$.size", equalTo(5)));
     }
 
+    @Test
+    void getPaged_rejectsInvalidPaginationParameters() throws Exception {
+        String[][] invalidParameters = {
+                {"page", "-1"},
+                {"page", "not-a-number"},
+                {"size", "0"},
+                {"size", "101"},
+                {"sort", "notAField"},
+                {"direction", "sideways"}
+        };
+
+        for (String[] parameter : invalidParameters) {
+            mockMvc.perform(get("/api/wines/paged").with(httpBasic("admin", "adminpass"))
+                                                    .param(parameter[0], parameter[1]))
+                   .andExpect(status().isBadRequest())
+                   .andExpect(jsonPath("$.error", not(emptyOrNullString())))
+                   .andExpect(header().exists("X-Request-Id"));
+        }
+    }
+
+    @Test
+    void getPaged_acceptsMaximumPageSizeAndSortsDescending() throws Exception {
+        addWineToWinery("Cheap Wine", "Moldova", 2020, BigDecimal.TEN, 1L);
+        addWineToWinery("Expensive Wine", "Moldova", 2021, BigDecimal.valueOf(20), 1L);
+
+        mockMvc.perform(get("/api/wines/paged").with(httpBasic("admin", "adminpass"))
+                                                .param("size", "100")
+                                                .param("sort", "price")
+                                                .param("direction", "DESC"))
+               .andExpect(status().isOk())
+               .andExpect(jsonPath("$.size", equalTo(100)))
+               .andExpect(jsonPath("$.content[0].name", equalTo("Expensive Wine")))
+               .andExpect(jsonPath("$.content[1].name", equalTo("Cheap Wine")));
+    }
+
     //GET /api/wines/paged?sort=name sorts ascending
     @Test
     void getPaged_whenSortByName_sortsAscending() throws Exception {
