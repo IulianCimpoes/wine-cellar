@@ -3,11 +3,14 @@ package com.example.winecellar.winery;
 import com.example.winecellar.common.exception.ConflictException;
 import com.example.winecellar.common.exception.NotFoundException;
 import com.example.winecellar.wine.WineRepository;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.springframework.dao.DataIntegrityViolationException;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -81,13 +84,13 @@ class WineryServiceTest {
         var winery = Winery.builder().id(1L).name("Cricova").country("Moldova").version(version).build();
 
         when(wineryRepository.findById(1L)).thenReturn(Optional.of(winery));
-        when(wineryRepository.save(winery)).thenReturn(winery);
+        when(wineryRepository.saveAndFlush(winery)).thenReturn(winery);
 
         var result = wineryService.update(1L, new WineryUpdateRequest("Cricova", "Moldova",  version));
 
         assertEquals(1L, result.getId());
         assertEquals("Cricova", result.getName());
-        verify(wineryRepository).save(winery);
+        verify(wineryRepository).saveAndFlush(winery);
         verify(wineryRepository).findById(1L);
         verify(wineryRepository).existsByNameIgnoreCaseAndCountryIgnoreCaseAndIdNot(winery.getName(), winery.getCountry(), winery.getId());
         verifyNoMoreInteractions(wineryRepository);
@@ -158,7 +161,51 @@ class WineryServiceTest {
 
         assertTrue(ex.getMessage().contains("Winery already exists:"));
         verify(wineryRepository).existsByNameIgnoreCaseAndCountryIgnoreCase(winery.getName(), winery.getCountry());
-        verify(wineryRepository, never()).save(any());
+        verify(wineryRepository, never()).saveAndFlush(any());
+        verifyNoMoreInteractions(wineryRepository, wineRepository);
+    }
+
+    @Test
+    void create_translatesDatabaseUniqueViolationToConflict() {
+        var winery = Winery.builder().name("Cricova").country("Moldova").build();
+        var constraintViolation = new ConstraintViolationException(
+                "duplicate winery",
+                new SQLException("duplicate key"),
+                "UK_WINERY_NAME_COUNTRY_CI"
+        );
+
+        when(wineryRepository.saveAndFlush(winery)).thenThrow(
+                new DataIntegrityViolationException("duplicate winery", constraintViolation)
+        );
+
+        ConflictException ex = assertThrows(ConflictException.class, () -> wineryService.create(winery));
+
+        assertEquals("Winery already exists: Cricova (Moldova)", ex.getMessage());
+        verify(wineryRepository).existsByNameIgnoreCaseAndCountryIgnoreCase("Cricova", "Moldova");
+        verify(wineryRepository).saveAndFlush(winery);
+        verifyNoMoreInteractions(wineryRepository, wineRepository);
+    }
+
+    @Test
+    void create_doesNotTranslateUnrelatedDatabaseViolation() {
+        var winery = Winery.builder().name("Cricova").country("Moldova").build();
+        var constraintViolation = new ConstraintViolationException(
+                "other database constraint",
+                new SQLException("constraint failure"),
+                "UK_OTHER_CONSTRAINT"
+        );
+        var dataIntegrityViolation = new DataIntegrityViolationException("database constraint", constraintViolation);
+
+        when(wineryRepository.saveAndFlush(winery)).thenThrow(dataIntegrityViolation);
+
+        DataIntegrityViolationException ex = assertThrows(
+                DataIntegrityViolationException.class,
+                () -> wineryService.create(winery)
+        );
+
+        assertSame(dataIntegrityViolation, ex);
+        verify(wineryRepository).existsByNameIgnoreCaseAndCountryIgnoreCase("Cricova", "Moldova");
+        verify(wineryRepository).saveAndFlush(winery);
         verifyNoMoreInteractions(wineryRepository, wineRepository);
     }
 
@@ -175,7 +222,7 @@ class WineryServiceTest {
 
         assertTrue(ex.getMessage().contains("Winery already exists:"));
         verify(wineryRepository).existsByNameIgnoreCaseAndCountryIgnoreCaseAndIdNot(winery.getName(), winery.getCountry(), winery.getId());
-        verify(wineryRepository, never()).save(any());
+        verify(wineryRepository, never()).saveAndFlush(any());
         verifyNoMoreInteractions(wineryRepository, wineRepository);
     }
 }

@@ -79,6 +79,23 @@ class WineryControllerIT {
 
     }
 
+    @Test
+    void createWinery_returns409_whenDuplicateDiffersOnlyByCase() throws Exception {
+        WineryCreateRequest first = new WineryCreateRequest("Learning Test Winery", "Learning Land");
+        WineryCreateRequest caseVariant = new WineryCreateRequest("learning test winery", "learning land");
+
+        mockMvc.perform(post("/api/wineries").with(httpBasic("admin", "adminpass"))
+                                             .contentType(MediaType.APPLICATION_JSON)
+                                             .content(objectMapper.writeValueAsString(first)))
+               .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/wineries").with(httpBasic("admin", "adminpass"))
+                                             .contentType(MediaType.APPLICATION_JSON)
+                                             .content(objectMapper.writeValueAsString(caseVariant)))
+               .andExpect(status().isConflict())
+               .andExpect(jsonPath("$.error").value(containsString("Winery already exists:")));
+    }
+
     //POST /api/wineries — validation fails
     @Test
     void createWinery_returns400_whenValidationFails() throws Exception {

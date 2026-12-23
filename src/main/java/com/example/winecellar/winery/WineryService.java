@@ -8,11 +8,13 @@ import com.example.winecellar.common.exception.ConflictException;
 import com.example.winecellar.common.exception.NotFoundException;
 import com.example.winecellar.common.logging.RequestIdFilter;
 import com.example.winecellar.wine.WineRepository;
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.MDC;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,8 @@ import java.util.UUID;
 @Service
 @Transactional
 public class WineryService {
+
+    private static final String CASE_INSENSITIVE_UNIQUE_CONSTRAINT = "UK_WINERY_NAME_COUNTRY_CI";
 
     private final WineryRepository wineryRepository;
     private final WineRepository wineRepository;
@@ -62,7 +66,7 @@ public class WineryService {
         if (wineryRepository.existsByNameIgnoreCaseAndCountryIgnoreCase(winery.getName(), winery.getCountry())) {
             throw new ConflictException("Winery already exists: " + winery.getName() + " (" + winery.getCountry() + ")");
         }
-        Winery saved = wineryRepository.save(winery);
+        Winery saved = saveWithDuplicateConflict(winery);
 
         String requestId = MDC.get(RequestIdFilter.MDC_KEY); // "requestId" :contentReference[oaicite:10]{index=10}
         DomainEvent<WineryCreatedPayload> event = new DomainEvent<>(
@@ -94,7 +98,7 @@ public class WineryService {
 
         winery.setName(request.name());
         winery.setCountry(request.country());
-        return wineryRepository.save(winery);
+        return saveWithDuplicateConflict(winery);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -115,7 +119,28 @@ public class WineryService {
 
         winery.setName(newName);
         winery.setCountry(newCountry);
-        return wineryRepository.save(winery);
+        return saveWithDuplicateConflict(winery);
+    }
+
+    private Winery saveWithDuplicateConflict(Winery winery) {
+        try {
+            return wineryRepository.saveAndFlush(winery);
+        } catch (DataIntegrityViolationException ex) {
+            if (isCaseInsensitiveUniqueViolation(ex)) {
+                throw new ConflictException("Winery already exists: " + winery.getName() + " (" + winery.getCountry() + ")");
+            }
+            throw ex;
+        }
+    }
+
+    private boolean isCaseInsensitiveUniqueViolation(DataIntegrityViolationException exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation
+                    && CASE_INSENSITIVE_UNIQUE_CONSTRAINT.equalsIgnoreCase(violation.getConstraintName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
 
