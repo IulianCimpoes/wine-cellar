@@ -91,6 +91,8 @@ class WineControllerIT {
                .andExpect(jsonPath("$.fields.name", not(emptyOrNullString())))
                .andExpect(jsonPath("$.fields.country", not(emptyOrNullString())))
                .andExpect(jsonPath("$.fields.wineYear", containsString("Year")))
+               .andExpect(jsonPath("$.requestId", not(emptyOrNullString())))
+               .andExpect(jsonPath("$.timestamp", not(emptyOrNullString())))
                .andExpect(header().exists("X-Request-Id"));
     }
 
@@ -188,7 +190,10 @@ class WineControllerIT {
         mockMvc.perform(get("/api/wines/9999").with(httpBasic("admin", "adminpass")))
                .andExpect(status().isNotFound())
                .andExpect(header().exists("X-Request-Id"))
-               .andExpect(jsonPath("$.error").value(containsString("Wine not found:")));
+               .andExpect(jsonPath("$.error").value(containsString("Wine not found:")))
+               .andExpect(jsonPath("$.requestId", not(emptyOrNullString())))
+               .andExpect(jsonPath("$.timestamp", not(emptyOrNullString())))
+               .andExpect(jsonPath("$.fields").doesNotExist());
     }
 
     //POST /api/wines with nonexistent wineryId → 404
@@ -248,6 +253,7 @@ class WineControllerIT {
                                                     .param(parameter[0], parameter[1]))
                    .andExpect(status().isBadRequest())
                    .andExpect(jsonPath("$.error", not(emptyOrNullString())))
+                   .andExpect(jsonPath("$.fields").doesNotExist())
                    .andExpect(header().exists("X-Request-Id"));
         }
     }

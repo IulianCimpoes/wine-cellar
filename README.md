@@ -57,6 +57,7 @@ including:
     -   `400 Bad Request` -- validation errors
     -   `404 Not Found` -- resource not found
     -   `409 Conflict` -- duplicates or stale updates
+-   Error responses include `error`, `requestId`, and `timestamp`; validation errors also include field-level messages in `fields`
 
 ### Request Correlation ID
 
