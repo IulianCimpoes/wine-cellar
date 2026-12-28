@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -135,9 +136,13 @@ public class WineryService {
 
     private boolean isCaseInsensitiveUniqueViolation(DataIntegrityViolationException exception) {
         for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-            if (cause instanceof ConstraintViolationException violation
-                    && CASE_INSENSITIVE_UNIQUE_CONSTRAINT.equalsIgnoreCase(violation.getConstraintName())) {
-                return true;
+            if (cause instanceof ConstraintViolationException violation) {
+                String constraintName = violation.getConstraintName();
+                if (constraintName != null && (CASE_INSENSITIVE_UNIQUE_CONSTRAINT.equalsIgnoreCase(constraintName)
+                        || constraintName.toUpperCase(Locale.ROOT)
+                                         .endsWith("." + CASE_INSENSITIVE_UNIQUE_CONSTRAINT))) {
+                    return true;
+                }
             }
         }
         return false;

@@ -111,6 +111,23 @@ class WineControllerIT {
                .andExpect(jsonPath("$.error").value(containsString("Wine already exists:")));
     }
 
+    @Test
+    void createWine_returns409_whenDuplicateDiffersOnlyByCase() throws Exception {
+        WineCreateRequest first = new WineCreateRequest("Learning Cellar Red", wineryId, "Moldova", 2022, BigDecimal.valueOf(150));
+        WineCreateRequest caseVariant = new WineCreateRequest("learning cellar red", wineryId, "Moldova", 2022, BigDecimal.valueOf(150));
+
+        mockMvc.perform(post("/api/wines").with(httpBasic("admin", "adminpass"))
+                                          .contentType(MediaType.APPLICATION_JSON)
+                                          .content(objectMapper.writeValueAsString(first)))
+               .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/wines").with(httpBasic("admin", "adminpass"))
+                                          .contentType(MediaType.APPLICATION_JSON)
+                                          .content(objectMapper.writeValueAsString(caseVariant)))
+               .andExpect(status().isConflict())
+               .andExpect(jsonPath("$.error").value(containsString("Wine already exists:")));
+    }
+
 
     @Test
     void getAll_returnsList() throws Exception {

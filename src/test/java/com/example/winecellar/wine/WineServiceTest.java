@@ -4,12 +4,15 @@ import com.example.winecellar.common.exception.ConflictException;
 import com.example.winecellar.common.exception.NotFoundException;
 import com.example.winecellar.winery.Winery;
 import com.example.winecellar.winery.WineryRepository;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
@@ -100,13 +103,13 @@ class WineServiceTest {
                          .price(BigDecimal.TEN)
                          .build();
 
-        when(wineRepository.save(input)).thenReturn(saved);
+        when(wineRepository.saveAndFlush(input)).thenReturn(saved);
 
         Wine result = wineService.create(input);
 
         assertEquals(1L, result.getId());
         verify(wineRepository).existsByNameIgnoreCaseAndWineYearAndWineryRef_Id("Test", 2020, 1L);
-        verify(wineRepository).save(input);
+        verify(wineRepository).saveAndFlush(input);
         verifyNoMoreInteractions(wineRepository);
     }
 
@@ -132,7 +135,64 @@ class WineServiceTest {
         assertTrue(ex.getMessage()
                      .contains("Wine already exists:"));
         verify(wineRepository).existsByNameIgnoreCaseAndWineYearAndWineryRef_Id(wine.getName(), wine.getWineYear(), winery.getId());
-        verify(wineRepository, never()).save(any());
+        verify(wineRepository, never()).saveAndFlush(any());
+        verifyNoMoreInteractions(wineRepository);
+    }
+
+    @Test
+    void create_translatesDatabaseUniqueViolationToConflict() {
+        Winery winery = Winery.builder().id(10L).name("Cricova").country("Moldova").build();
+        Wine wine = Wine.builder()
+                        .name("Feteasca Neagra")
+                        .wineryRef(winery)
+                        .country("Moldova")
+                        .wineYear(2022)
+                        .price(BigDecimal.valueOf(150))
+                        .build();
+        var constraintViolation = new ConstraintViolationException(
+                "duplicate wine",
+                new SQLException("duplicate key"),
+                "PUBLIC.UK_WINE_NAME_YEAR_WINERY_CI"
+        );
+        var dataIntegrityViolation = new DataIntegrityViolationException("duplicate wine", constraintViolation);
+
+        when(wineRepository.saveAndFlush(wine)).thenThrow(dataIntegrityViolation);
+
+        ConflictException ex = assertThrows(ConflictException.class, () -> wineService.create(wine));
+
+        assertEquals("Wine already exists: Feteasca Neagra (2022) for winery 10", ex.getMessage());
+        verify(wineRepository).existsByNameIgnoreCaseAndWineYearAndWineryRef_Id("Feteasca Neagra", 2022, 10L);
+        verify(wineRepository).saveAndFlush(wine);
+        verifyNoMoreInteractions(wineRepository);
+    }
+
+    @Test
+    void create_doesNotTranslateUnrelatedDatabaseViolation() {
+        Winery winery = Winery.builder().id(10L).name("Cricova").country("Moldova").build();
+        Wine wine = Wine.builder()
+                        .name("Feteasca Neagra")
+                        .wineryRef(winery)
+                        .country("Moldova")
+                        .wineYear(2022)
+                        .price(BigDecimal.valueOf(150))
+                        .build();
+        var constraintViolation = new ConstraintViolationException(
+                "other database constraint",
+                new SQLException("constraint failure"),
+                "UK_OTHER_CONSTRAINT"
+        );
+        var dataIntegrityViolation = new DataIntegrityViolationException("database constraint", constraintViolation);
+
+        when(wineRepository.saveAndFlush(wine)).thenThrow(dataIntegrityViolation);
+
+        DataIntegrityViolationException ex = assertThrows(
+                DataIntegrityViolationException.class,
+                () -> wineService.create(wine)
+        );
+
+        assertSame(dataIntegrityViolation, ex);
+        verify(wineRepository).existsByNameIgnoreCaseAndWineYearAndWineryRef_Id("Feteasca Neagra", 2022, 10L);
+        verify(wineRepository).saveAndFlush(wine);
         verifyNoMoreInteractions(wineRepository);
     }
 
@@ -174,7 +234,7 @@ class WineServiceTest {
         verify(wineRepository).findById(wineId);
         verify(wineryRepository).findById(targetWineryId);
         verify(wineRepository).existsByNameIgnoreCaseAndWineYearAndWineryRef_IdAndIdNot(request.name(), request.wineYear(), request.wineryId(), wineId);
-        verify(wineRepository, never()).save(any());
+        verify(wineRepository, never()).saveAndFlush(any());
 
         verifyNoMoreInteractions(wineRepository, wineryRepository);
     }

@@ -74,7 +74,7 @@ This enables end-to-end request tracing and simplifies debugging in distributed 
 ### Data Integrity, Concurrency & Schema Management
 
 - Database-level unique constraints
--   Winery name-and-country uniqueness is case-insensitive and enforced by both the service check and database constraint
+-   Winery name-and-country and Wine name/year/winery uniqueness are case-insensitive and enforced by both service checks and database constraints
 - Service-level duplicate checks
 - **Optimistic locking** using `@Version`
 - Stale updates return `409 Conflict`

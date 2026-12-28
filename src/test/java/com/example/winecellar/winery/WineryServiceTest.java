@@ -171,7 +171,7 @@ class WineryServiceTest {
         var constraintViolation = new ConstraintViolationException(
                 "duplicate winery",
                 new SQLException("duplicate key"),
-                "UK_WINERY_NAME_COUNTRY_CI"
+                "PUBLIC.UK_WINERY_NAME_COUNTRY_CI"
         );
 
         when(wineryRepository.saveAndFlush(winery)).thenThrow(

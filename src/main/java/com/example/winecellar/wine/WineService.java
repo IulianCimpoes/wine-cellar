@@ -5,18 +5,23 @@ import com.example.winecellar.common.exception.ConflictException;
 import com.example.winecellar.common.exception.NotFoundException;
 import com.example.winecellar.winery.Winery;
 import com.example.winecellar.winery.WineryRepository;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 @Service
 @Transactional
 public class WineService {
+
+    private static final String CASE_INSENSITIVE_UNIQUE_CONSTRAINT = "UK_WINE_NAME_YEAR_WINERY_CI";
 
     private final WineRepository wineRepository;
     private final WineryRepository wineryRepository;
@@ -83,7 +88,7 @@ public class WineService {
                                                                                                                                      .getId());
         }
 
-        return wineRepository.save(wine);
+        return saveWithDuplicateConflict(wine);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -106,7 +111,7 @@ public class WineService {
         wine.setWineryRef(winery);
         wine.setWineYear(request.wineYear());
         wine.setPrice(request.price());
-        return wineRepository.save(wine);
+        return saveWithDuplicateConflict(wine);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -143,7 +148,33 @@ public class WineService {
             wine.setWineryRef(winery);
         }
 
-        return wineRepository.save(wine);
+        return saveWithDuplicateConflict(wine);
+    }
+
+    private Wine saveWithDuplicateConflict(Wine wine) {
+        try {
+            return wineRepository.saveAndFlush(wine);
+        } catch (DataIntegrityViolationException ex) {
+            if (isCaseInsensitiveUniqueViolation(ex)) {
+                throw new ConflictException("Wine already exists: " + wine.getName() + " (" + wine.getWineYear() + ") for winery " + wine.getWineryRef()
+                                                                                                                                .getId());
+            }
+            throw ex;
+        }
+    }
+
+    private boolean isCaseInsensitiveUniqueViolation(DataIntegrityViolationException exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation) {
+                String constraintName = violation.getConstraintName();
+                if (constraintName != null && (CASE_INSENSITIVE_UNIQUE_CONSTRAINT.equalsIgnoreCase(constraintName)
+                        || constraintName.toUpperCase(Locale.ROOT)
+                                         .endsWith("." + CASE_INSENSITIVE_UNIQUE_CONSTRAINT))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
 
