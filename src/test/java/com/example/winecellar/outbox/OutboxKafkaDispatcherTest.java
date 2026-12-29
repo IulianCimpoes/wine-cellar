@@ -59,7 +59,7 @@ class OutboxKafkaDispatcherTest {
     void dispatchBatch_success_marksSent() throws Exception {
 
         OutboxEvent outbox = newOutboxEvent("42", "req-123", "42", OCCURRED_AT);
-        when(repo.findEligible(any())).thenReturn(List.of(outbox));
+        when(repo.findEligible(any(), any())).thenReturn(List.of(outbox));
 
         when(kafkaTemplate.send(eq(TOPIC), eq("42"), any()))
                 .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
@@ -77,7 +77,7 @@ class OutboxKafkaDispatcherTest {
     @Test
     void dispatchBatch_failure_marksFailed_incrementsRetry_andSchedulesNextAttempt() throws Exception {
         OutboxEvent outbox = newOutboxEvent("42", "req-123", "42", OCCURRED_AT);
-        when(repo.findEligible(any())).thenReturn(List.of(outbox));
+        when(repo.findEligible(any(), any())).thenReturn(List.of(outbox));
 
         when(kafkaTemplate.send(eq(TOPIC), eq("42"), any()))
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("boom")));
@@ -105,7 +105,7 @@ class OutboxKafkaDispatcherTest {
             outbox.markFailed("prev", NOW);
         }
 
-        when(repo.findEligible(any())).thenReturn(List.of(outbox));
+        when(repo.findEligible(any(), any())).thenReturn(List.of(outbox));
 
         dispatcher.dispatchBatch();
 

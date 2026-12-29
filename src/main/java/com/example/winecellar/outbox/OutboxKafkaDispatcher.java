@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -57,7 +58,7 @@ public class OutboxKafkaDispatcher {
     public void dispatchBatch() {
         Instant now = Instant.now(clock);
 
-        List<OutboxEvent> batch = repo.findEligible(now);
+        List<OutboxEvent> batch = repo.findEligible(now, PageRequest.of(0,50));
         if (batch.isEmpty()) return;
 
         for (OutboxEvent e : batch) {

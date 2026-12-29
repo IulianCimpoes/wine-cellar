@@ -104,7 +104,7 @@ This allows the API to be usable immediately in development without affecting te
 WineCellar publishes domain events (e.g., `WineryCreated`) to Kafka using a **Transactional Outbox** design:
 
 - Request path writes the domain change and an `outbox_event` row in the same DB transaction
-- A scheduled dispatcher (`OutboxKafkaDispatcher`) publishes eligible outbox rows to Kafka
+- A scheduled dispatcher (`OutboxKafkaDispatcher`) publishes up to 50 eligible outbox rows per poll, oldest first
 - Failures are retried with exponential backoff (maxRetries=10, maxBackoffSeconds=60)
 
 For detailed architecture, failure modes, retry policy, and diagrams, see:
