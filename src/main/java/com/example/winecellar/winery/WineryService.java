@@ -2,7 +2,6 @@ package com.example.winecellar.winery;
 
 import com.example.winecellar.common.events.DomainEvent;
 import com.example.winecellar.common.events.DomainEventPublisher;
-import com.example.winecellar.common.events.KafkaEventPublisher;
 import com.example.winecellar.common.events.WineryCreatedPayload;
 import com.example.winecellar.common.exception.ConflictException;
 import com.example.winecellar.common.exception.NotFoundException;
@@ -12,9 +11,9 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.MDC;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,7 +49,7 @@ public class WineryService {
 
     @Transactional(readOnly = true)
     @PreAuthorize("hasAnyRole('USER','ADMIN')")
-//    @Cacheable(cacheNames = "wineriesList")
+    @Cacheable(cacheNames = "wineriesList")
     public List<Winery> findAll() {
         return wineryRepository.findAll();
     }
@@ -79,7 +78,8 @@ public class WineryService {
                 new WineryCreatedPayload(saved.getId(), saved.getName(), saved.getCountry())
         );
 
-        publisher.publish(saved.getId().toString(), event);
+        publisher.publish(saved.getId()
+                               .toString(), event);
 
         return saved;
     }

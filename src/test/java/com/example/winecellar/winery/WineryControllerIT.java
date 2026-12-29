@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -32,6 +34,8 @@ class WineryControllerIT {
     MockMvc mockMvc;
     @Autowired
     ObjectMapper objectMapper;
+    @Autowired
+    CacheManager cacheManager;
 
     @Autowired
     WineryRepository wineryRepository;
@@ -42,6 +46,9 @@ class WineryControllerIT {
 
     @BeforeEach
     void setup() {
+        Cache cache = cacheManager.getCache("wineriesList");
+        cache.clear();
+
         wineRepository.deleteAll();
         wineryRepository.deleteAll();
     }
