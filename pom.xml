@@ -111,6 +111,86 @@
                         </exclude>
                     </excludes>
                 </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.1.0</version>
+                <executions>
+                    <execution>
+                        <id>generate-git-info</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <exec executable="git"
+                                      dir="${project.basedir}"
+                                      outputproperty="git.branch.output"
+                                      resultproperty="git.branch.exit"
+                                      failonerror="false"
+                                      failifexecutionfails="false">
+                                    <arg value="branch"/>
+                                    <arg value="--show-current"/>
+                                </exec>
+                                <exec executable="git"
+                                      dir="${project.basedir}"
+                                      outputproperty="git.commit.id.abbrev.output"
+                                      resultproperty="git.commit.id.abbrev.exit"
+                                      failonerror="false"
+                                      failifexecutionfails="false">
+                                    <arg value="rev-parse"/>
+                                    <arg value="--short"/>
+                                    <arg value="HEAD"/>
+                                </exec>
+                                <exec executable="git"
+                                      dir="${project.basedir}"
+                                      outputproperty="git.commit.time.output"
+                                      resultproperty="git.commit.time.exit"
+                                      failonerror="false"
+                                      failifexecutionfails="false">
+                                    <arg value="log"/>
+                                    <arg value="-1"/>
+                                    <arg value="--format=%cI"/>
+                                </exec>
+                                <condition property="git.branch" value="unknown">
+                                    <or>
+                                        <not><equals arg1="${git.branch.exit}" arg2="0"/></not>
+                                        <equals arg1="${git.branch.output}" arg2=""/>
+                                    </or>
+                                </condition>
+                                <property name="git.branch" value="${git.branch.output}"/>
+                                <condition property="git.commit.id.abbrev" value="unknown">
+                                    <or>
+                                        <not><equals arg1="${git.commit.id.abbrev.exit}" arg2="0"/></not>
+                                        <equals arg1="${git.commit.id.abbrev.output}" arg2=""/>
+                                    </or>
+                                </condition>
+                                <property name="git.commit.id.abbrev" value="${git.commit.id.abbrev.output}"/>
+                                <condition property="git.commit.time" value="unknown">
+                                    <or>
+                                        <not><equals arg1="${git.commit.time.exit}" arg2="0"/></not>
+                                        <equals arg1="${git.commit.time.output}" arg2=""/>
+                                    </or>
+                                </condition>
+                                <property name="git.commit.time" value="${git.commit.time.output}"/>
+                                <mkdir dir="${project.build.outputDirectory}"/>
+                                <echo file="${project.build.outputDirectory}/git.properties"
+                                      encoding="UTF-8">git.branch=${git.branch}
+git.commit.id.abbrev=${git.commit.id.abbrev}
+git.commit.time=${git.commit.time}</echo>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

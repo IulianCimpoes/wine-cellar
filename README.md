@@ -201,9 +201,19 @@ target/site/failsafe-report.html
 /actuator/health
 /actuator/health/liveness
 /actuator/health/readiness
+/actuator/info
 ```
 
+`/actuator/info` requires HTTP Basic authentication and reports Maven build information plus the Git branch and abbreviated commit ID. Git metadata is captured at build time; when `.git` is not present (for example, in the Docker build context), those Git values are reported as `unknown`. For example:
+
+``` bash
+curl -u user:userpass http://localhost:8080/actuator/info
+```
+
+The Maven version is the application version; branch and commit identify the source used to build it. Development builds retain a `-SNAPSHOT` version. For a stable release, remove the suffix in `pom.xml` and create a matching version tag (for example, Maven version `0.0.1` with tag `v0.0.1`). After release, start the next development cycle with the next version, such as `0.0.2-SNAPSHOT`. The application version increments per release, not per local build; no build counter is generated.
+
 ------------------------------------------------------------------------
+
 ## Docker & CI
 
 - Multi-stage Docker build
@@ -212,9 +222,20 @@ target/site/failsafe-report.html
 - Healthcheck defined at container level
 
 ``` bash
-docker build -t winecellar:local .
-docker run -p 8080:8080 winecellar:local
+export GIT_BRANCH="$(git branch --show-current)"
+test -n "$GIT_BRANCH" || GIT_BRANCH=unknown
+export GIT_COMMIT="$(git rev-parse --short HEAD)"
+export GIT_COMMIT_TIME="$(git log -1 --format=%cI)"
+
+docker build \
+  --build-arg GIT_BRANCH="$GIT_BRANCH" \
+  --build-arg GIT_COMMIT="$GIT_COMMIT" \
+  --build-arg GIT_COMMIT_TIME="$GIT_COMMIT_TIME" \
+  -t winecellar:local .
+docker run -p 8080:8080 -e SPRING_PROFILES_ACTIVE=dev winecellar:local
 ```
+
+The build arguments pass Git metadata into the image without adding `.git` to the Docker context. For `docker compose up --build`, the exported values are passed to the image build too. The standalone container uses the `dev` profile so the outbox event publisher is configured. Kafka delivery also requires a reachable broker; the Docker Compose setup configures the app to use its Kafka service.
 
 ------------------------------------------------------------------------
 
